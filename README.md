@@ -1,6 +1,6 @@
 ﻿# Physics Driven IK Locomotion
 
-![Physics Driven IK Locomotion](docs/thumbnail.png)
+[![Physics Driven IK Locomotion](docs/thumbnail.png)](https://berkyesildurak.com/experiments/ik-locomotion)
 
 Procedural locomotion pushing a physics-driven board, with no animation clips.
 
