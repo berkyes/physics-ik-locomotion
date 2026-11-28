@@ -6,7 +6,7 @@ Procedural locomotion pushing a physics-driven board, with no animation clips.
 
 A character walks and pushes a board using only inverse kinematics and physics. There are no animation clips.
 
-**Demo:** [Live demo scenes](https://berkyesildurak.com/experiments)
+**Demo:** [Live demo scenes](https://berkyesildurak.com/experiments/ik-locomotion)
 
 ## Technical notes
 
