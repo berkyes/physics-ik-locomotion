@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>Physics Driven IK Locomotion</title>
+  <meta name="description" content="Procedural locomotion pushing a physics-driven board, with no animation clips" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1e2b; touch-action: none; user-select: none; }
+    canvas { display: block; }
+    #hud { position: fixed; right: 8px; bottom: 8px; color: #fff; font: 11px/1.35 monospace; white-space: pre; text-align: right; text-shadow: 0 1px 2px #000; pointer-events: none; }
+    /* top-right buttons */
+    #ui { position: fixed; right: 6px; top: 6px; display: flex; gap: 4px; z-index: 6; }
+    #ui button { font: 12px sans-serif; padding: 4px 8px; border-radius: 6px; border: 0; background: #ffffffd0; cursor: pointer; }
+    #ui button.on { background: #ffd34d; }
+    #ui select { font: 12px sans-serif; padding: 3px 4px; border-radius: 6px; border: 0; background: #ffffffd0; cursor: pointer; }
+    #ui .ui-q { display: flex; align-items: center; gap: 5px; color: #fff; font: 12px sans-serif; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6ea; font: 14px system-ui, sans-serif; }
+    /* settings panel (Cloth_Sim / Boolean look): as tall as its contents, at most the window height (then it scrolls) */
+    /* (heights in dvh, the part of the window actually showing: on Android Chrome 100vh is the height with the address
+       bar hidden, so while it shows the bottom of the panel, Scene, was out of reach; vh stays as the fallback. The
+       bottom safe-area inset keeps it clear of a gesture bar) */
+    .ms-panel { position: fixed; left: 10px; top: 10px; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px - env(safe-area-inset-bottom, 0px)); width: 340px; max-width: calc(100vw - 20px); box-sizing: border-box; overflow-y: auto; display: none; flex-direction: column; gap: 8px;
+      padding: 10px; border-radius: 10px; background: #12182acc; color: #e8ecf5; font: 12px/1.35 system-ui, sans-serif;
+      backdrop-filter: blur(6px); box-shadow: 0 6px 24px #0008; z-index: 8; } /* (above the stick 5, the hint 6 and the tutorial hand 7) */
+    .ms-panel.docked, .ms-panel.open { display: flex; }
+    /* its scrollbar: a slim rounded thumb on a clear track, in the panel's colours (yellow while held); inset from the
+       panel's rounded corners. Chrome / Edge / Safari use the ::-webkit-scrollbar rules, Firefox the standard ones */
+    .ms-panel::-webkit-scrollbar { width: 10px; }
+    .ms-panel::-webkit-scrollbar-track { background: transparent; margin: 10px 0; }
+    .ms-panel::-webkit-scrollbar-thumb { background: #ffffff33; border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; min-height: 40px; }
+    .ms-panel::-webkit-scrollbar-thumb:hover { background-color: #ffd34d99; }
+    .ms-panel::-webkit-scrollbar-thumb:active { background-color: #ffd34d; }
+    @supports not selector(::-webkit-scrollbar) { .ms-panel { scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; } }
+    /* not docked (phones / tablets): the panel opens right under the top-right box (--panel-top is set in main.js) */
+    .ms-panel.open:not(.docked) { top: var(--panel-top, 44px); max-height: calc(100vh - var(--panel-top, 44px) - 10px);
+      max-height: calc(100dvh - var(--panel-top, 44px) - 10px - env(safe-area-inset-bottom, 0px)); }
+    .ms-title { font-weight: 600; font-size: 13px; opacity: .85; }
+    .ms-card { display: flex; flex-direction: column; gap: 8px; padding: 9px; border-radius: 8px; background: #ffffff0d; border: 1px solid #ffffff14; }
+    .ms-card.active { border-color: #ffd34d; background: #ffd34d14; }
+    .ms-left { display: flex; gap: 8px; align-items: flex-start; }
+    .ms-btn { flex: 0 0 auto; width: 110px; text-align: left; padding: 6px 8px; border-radius: 6px; border: 0; background: #ffffffd8; color: #111; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+    .ms-card.active .ms-btn { background: #ffd34d; }
+    .ms-static { background: #ffffff30; color: #e8ecf5; cursor: default; }
+    .ms-desc { opacity: .82; }
+    .ms-sliders { display: grid; gap: 3px; }
+    .ms-row { display: grid; grid-template-columns: 112px 1fr 56px; align-items: center; gap: 6px; }
+    .ms-name { opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ms-row input { width: 100%; accent-color: #ffd34d; }
+    .ms-select { width: 100%; font: 12px system-ui, sans-serif; border-radius: 4px; border: 0; padding: 2px; }
+    .ms-color { width: 100%; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .ms-val { text-align: right; font-variant-numeric: tabular-nums; opacity: .9; }
+    /* the control: a 2D joystick with an arrow on each side (they only show the direction), bottom centre of the
+       free area (--stick-x); sizes come from --st (the ring's diameter): bigger and higher on a desktop */
+    /* (narrow screens, portrait: well up from the bottom, so the hint under the stick has room and stays clear of the
+       HUD in the bottom-right corner; narrow landscape, where height is short: 64px) */
+    :root { --st: 132px; --st-bottom: max(128px, 14vh); }
+    @media (orientation: landscape) { :root { --st-bottom: 64px; } }
+    /* (a desktop: a fifth of the window's height, so it is as big on a large screen as on a small one) */
+    @media (min-width: 900px) { :root { --st: clamp(150px, 20vh, 300px); --st-bottom: clamp(80px, 12vh, 190px); } }
+    #stick { position: fixed; left: var(--stick-x, 50%); bottom: var(--st-bottom); transform: translateX(-50%); z-index: 5;
+      display: flex; align-items: center; gap: calc(var(--st) * .2); user-select: none; -webkit-user-select: none; touch-action: none; filter: drop-shadow(0 3px 8px #0009); }
+    #stick .st-base { position: relative; width: var(--st); height: var(--st); border-radius: 50%; border: calc(var(--st) * .045) solid #fff; box-sizing: border-box; cursor: grab;
+      touch-action: none; background: #12182a55; }
+    #stick.active .st-base { cursor: grabbing; }
+    #stick .st-knob { position: absolute; left: 50%; top: 50%; width: calc(var(--st) * .56); height: calc(var(--st) * .56); margin: calc(var(--st) * -.28) 0 0 calc(var(--st) * -.28);
+      border-radius: 50%; background: #fff; pointer-events: none; will-change: transform; }
+    #stick.active .st-knob { background: #ffd34d; }
+    #stick .st-arrow { width: calc(var(--st) * .36); height: calc(var(--st) * .5); pointer-events: none; transition: transform .12s, opacity .12s; opacity: .92; }
+    #stick .st-arrow svg { width: 100%; height: 100%; display: block; }
+    #stick .st-arrow path { fill: #fff; transition: fill .12s; }
+    #stick .st-arrow.left svg { transform: scaleX(-1); }
+    #stick .st-arrow.on { transform: scale(1.28); opacity: 1; }
+    #stick .st-arrow.on path { fill: #ffd34d; }
+    #stick .st-arrow.dim { opacity: .35; }
+    /* the hint under the stick (its top edge a little below the ring, clear of the tutorial hand that hangs below the
+       knob), shown with the tutorial */
+    #hint { position: fixed; left: var(--stick-x, 50%); bottom: calc(var(--st-bottom) - var(--st) * .12 - 4px); transform: translate(-50%, 100%); padding: .5em 1em; border-radius: 999px;
+      background: #12182acc; color: #ffd34d; font: 600 15px system-ui, sans-serif; backdrop-filter: blur(6px); box-shadow: 0 4px 16px #0006; pointer-events: none; z-index: 6;
+      transition: opacity .4s; white-space: nowrap; }
+    @media (min-width: 900px) { #hint { font-size: clamp(16px, 2.1vh, 28px); } }
+    #hint.gone { opacity: 0; }
+    /* (desktops: the A / D keys, drawn as key caps) */
+    #hint kbd { display: inline-block; min-width: 1.3em; padding: 0 .3em; margin: 0 .1em; border-radius: .3em; border: 1px solid #ffd34d99; border-bottom-width: 3px;
+      background: #ffd34d1f; font: inherit; line-height: 1.25; text-align: center; }
+    /* tutorial: a hand that moves the knob left and right until the first real use */
+    #tutor { position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; transition: opacity .35s; will-change: transform; }
+    #tutor.gone { opacity: 0; }
+    /* (the hand: its fingertip, 18/48 across and at the top of the drawing, sits just below the knob's centre) */
+    #tutor svg { position: absolute; width: calc(var(--st) * .46); height: calc(var(--st) * .54); left: calc(var(--st) * -.1725); top: calc(var(--st) * .03);
+      filter: drop-shadow(0 4px 7px #000a); }
+    .ms-toggle { position: fixed; left: 6px; top: 6px; z-index: 6; display: none; font: 12px sans-serif; padding: 5px 9px; border-radius: 6px; border: 0; background: #ffffffd0; cursor: pointer; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js" } }
+  </script>
+</head>
+<body>
+  <div id="loading">loading…</div>
+  <div id="hud"></div>
+  <div id="ui">
+    <button id="reset" title="Reset the whole scene: camera, lights and all settings back to their defaults">reset</button>
+  </div>
+  <div id="hint" class="gone">◀ move the stick left / right ▶</div><!-- (hidden while loading; main.js shows it) -->
+  <div id="tutor" class="gone"><svg viewBox="0 0 48 56"><path d="M18 3c-2.2 0-4 1.8-4 4v23l-3.3-3.5c-1.6-1.7-4.3-1.7-5.9 0-1.5 1.6-1.5 4.100 0 5.700L16 47c2.300 2.600 5.600 4 9 4h7c6.600 0 12-5.400 12-12V25c0-2.200-1.800-4-4-4s-4 1.800-4 4v-3c0-2.200-1.800-4-4-4s-4 1.800-4 4v-2c0-2.200-1.800-4-4-4-.700 0-1.400.200-2 .500V7c0-2.200-1.800-4-4-4z" fill="#fff" stroke="#12182a" stroke-width="2.500" stroke-linejoin="round"/></svg></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
