@@ -43,7 +43,9 @@ const FACING = Math.PI / 2; // the character faces +X: dragging left / right on 
 const asset = (f) => f;
 
 // ------------------------------------------------------------------ renderer / scene (same setup as Cloth_Sim)
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// MSAA: off on phones (it costs a phone's GPU much), on elsewhere; ?aa=1 / ?aa=0 forces it
+const MSAA = params.has('aa') ? params.get('aa') !== '0' : !isPhone;
+const renderer = new THREE.WebGLRenderer({ antialias: MSAA, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isPhone ? 1.25 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

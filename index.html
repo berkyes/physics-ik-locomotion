@@ -21,8 +21,8 @@
        bar hidden, so while it shows the bottom of the panel, Scene, was out of reach; vh stays as the fallback. The
        bottom safe-area inset keeps it clear of a gesture bar) */
     .ms-panel { position: fixed; left: 10px; top: 10px; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px - env(safe-area-inset-bottom, 0px)); width: 340px; max-width: calc(100vw - 20px); box-sizing: border-box; overflow-y: auto; display: none; flex-direction: column; gap: 8px;
-      padding: 10px; border-radius: 10px; background: #12182acc; color: #e8ecf5; font: 12px/1.35 system-ui, sans-serif;
-      backdrop-filter: blur(6px); box-shadow: 0 6px 24px #0008; z-index: 8; } /* (above the stick 5, the hint 6 and the tutorial hand 7) */
+      padding: 10px; border-radius: 10px; background: #12182ae8; color: #e8ecf5; font: 12px/1.35 system-ui, sans-serif;
+      box-shadow: 0 6px 24px #0008; z-index: 8; } /* (above the stick 5, the hint 6 and the tutorial hand 7) */
     .ms-panel.docked, .ms-panel.open { display: flex; }
     /* its scrollbar: a slim rounded thumb on a clear track, in the panel's colours (yellow while held); inset from the
        panel's rounded corners. Chrome / Edge / Safari use the ::-webkit-scrollbar rules, Firefox the standard ones */
@@ -76,7 +76,7 @@
     /* the hint under the stick (its top edge a little below the ring, clear of the tutorial hand that hangs below the
        knob), shown with the tutorial */
     #hint { position: fixed; left: var(--stick-x, 50%); bottom: calc(var(--st-bottom) - var(--st) * .12 - 4px); transform: translate(-50%, 100%); padding: .5em 1em; border-radius: 999px;
-      background: #12182acc; color: #ffd34d; font: 600 15px system-ui, sans-serif; backdrop-filter: blur(6px); box-shadow: 0 4px 16px #0006; pointer-events: none; z-index: 6;
+      background: #12182ae8; color: #ffd34d; font: 600 15px system-ui, sans-serif; box-shadow: 0 4px 16px #0006; pointer-events: none; z-index: 6;
       transition: opacity .4s; white-space: nowrap; }
     @media (min-width: 900px) { #hint { font-size: clamp(16px, 2.1vh, 28px); } }
     #hint.gone { opacity: 0; }
